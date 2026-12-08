@@ -99,7 +99,7 @@ const shadowPipe = (m, vsE, buffers, o = {}) => device.createRenderPipeline({ la
   depthStencil: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'less', depthBias: 2, depthBiasSlopeScale: 1.5 } });
 
 await say('Compiling shaders…', 0.05, 300);
-const mSolid = mod(W_SOLID), mLeaf = mod(W_LEAF), mAnim = mod(W_ANIM), mSurf = mod(W_SURF), mSpr = mod(W_SPR);
+const mSolid = mod(W_SOLID), mLeaf = mod(W_LEAF), mAnim = mod(W_ANIM + W_BIRD), mSurf = mod(W_SURF), mSpr = mod(W_SPR);
 const pTerrain = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid], { cull: 'back' });
 const pSolid = scenePipe(mSolid, 'vs', 'fs', [vbSolid, ibSolid]);
 const pLeaf = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 9 } });
@@ -113,6 +113,7 @@ const pCrawl = [scenePipe(mAnim, 'vsCrab', 'fsCrab', [vbSolid, ibAnim]), scenePi
 const pDolphin = scenePipe(mAnim, 'vsDolphin', 'fsDolphin', [vbSolid, ibAnim]), pTuna = scenePipe(mAnim, 'vsTuna', 'fsTuna', [vbSolid, ibAnim]);
 const pReef = [scenePipe(mAnim, 'vsFish', 'fsIdol', [vbSolid, ibAnim]), scenePipe(mAnim, 'vsFish', 'fsButterfly', [vbSolid, ibAnim]), scenePipe(mAnim, 'vsFish', 'fsBoxBrown', [vbSolid, ibAnim]), scenePipe(mAnim, 'vsFish', 'fsBoxBlue', [vbSolid, ibAnim])];
 const pTurtle = [0, 1, 2].map((sp) => scenePipe(mAnim, 'vsTurtle', 'fsTurtle', [vbSolid, ibAnim], { fc: { SP: sp } }));
+const pBird = [0, 1, 2].map((sp) => scenePipe(mAnim, 'vsBird', 'fsBird', [vbSolid, ibAnim], { constants: { SP: sp }, fc: { SP: sp } }));
 const pSurf = scenePipe(mSurf, 'vs', 'fs', []), pBack = scenePipe(mSurf, 'vsB', 'fsB', [], { strip: true });
 const PRE = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
 const pBub = scenePipe(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: PRE });
@@ -295,13 +296,13 @@ const meshes = [meshChunk(1, 3), meshChunk(7, 3), meshChunk(13, 3), meshChunk(22
   meshLathe([[0, 0, 0.5], [0.5, 0, 0.7], [0.72, 0.18, 1], [0.74, 0.38, 1], [0.62, 0.5, 0.9], [0.48, 0.42, 0.45], [0.4, 0.2, 0.15], [0, 0.14, 0.06]], 18, 0.25, 10),
   meshCoral(0), meshCoral(1), meshTubes()].map((m) => m.build());
 meshes.push(meshFluke(), meshShip().build(), meshManta().build(), meshFish().build(),
-  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build(), meshBarracuda(0).build(), meshBarracuda(1).build(), meshDolphin().build(), meshTuna().build(), meshShark().build(), meshTurtle(0).build(), meshTurtle(1).build(), meshTurtle(2).build(), meshReef(0).build(), meshReef(1).build(), meshBoxfish().build(), meshCrawler(0).build(), meshCrawler(1).build(), meshPalm().build());
+  meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build(), meshBarracuda(0).build(), meshBarracuda(1).build(), meshDolphin().build(), meshTuna().build(), meshShark().build(), meshTurtle(0).build(), meshTurtle(1).build(), meshTurtle(2).build(), meshReef(0).build(), meshReef(1).build(), meshBoxfish().build(), meshCrawler(0).build(), meshCrawler(1).build(), meshPalm().build(), meshBird(0).build(), meshBird(1).build(), meshBird(2).build(), meshShell(0).build(), meshShell(1).build(), meshShell(2).build(), meshShell(3).build());
 let nV = 0, nI = 0;
 for (const m of meshes) { m.v0 = nV; m.i0 = nI; nV += m.nv; nI += m.ib.length; }
 const allV = new Uint8Array(nV * 16), allI = new Uint32Array(nI);
 for (const m of meshes) { allV.set(new Uint8Array(m.vb), m.v0 * 16); allI.set(m.ib, m.i0); }
 const vbMesh = buf(allV, BU.VERTEX), ibMesh = buf(allI, BU.INDEX);
-const PALM = meshes[meshes.length - 1], M0 = meshes.slice(0, -1); // M0: the meshes before the palm, counted from their end
+const SHELL = meshes.slice(-4), BIRD = meshes.slice(-7, -4), PALM = meshes[meshes.length - 8], M0 = meshes.slice(0, -8); // M0: the meshes before the palm, counted from their end
 const MANTA = M0[12], FISH = M0[13], BARRA = M0.slice(-13, -11), DOLPHIN = M0[M0.length - 11], TUNA = M0[M0.length - 10], SHARK = M0[M0.length - 9], TURTLE = M0.slice(-8, -5), REEF = [...M0.slice(-5, -3), M0[M0.length - 3], M0[M0.length - 3]], CRAWL = M0.slice(-2);
 // drifting particles: a box of them that moves with the camera (see vsSnow)
 rseed(15);
@@ -343,10 +344,11 @@ function uploadChunk(ci, cj, col, T, Wd) {
   const solidData = new Float32Array((nSolid + 1) * 12); solidData.set(Wd.solids.data); solidData.set([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0], nSolid * 12);
   c.ibS = mk(solidData, BU.VERTEX); c.nSolid = nSolid; c.solids = Wd.solids.ranges;
   const inst = (o, data) => ({ n: o.n, start: o.start, lo: o.lo, hi: o.hi, buf: o.n ? mk(data, BU.VERTEX) : null });
+  c.shells = Wd.shells.map((o) => inst(o, o.data));
   c.rk = Wd.chunks.map((o) => inst(o, o.data)); c.pr = Wd.props.map((o) => inst(o, o.data));
   c.big = inst(Wd.big, new Uint8Array(Wd.big.buf)); c.bigF = inst(Wd.bigF, new Uint8Array(Wd.bigF.buf)); c.small = inst(Wd.small, new Uint8Array(Wd.small.buf));
   const list = (data, w) => ({ n: data.length / w, buf: data.length ? mk(data, BU.VERTEX) : null });
-  c.fish = list(Wd.fish, 8); c.mantas = list(Wd.mantas, 8); c.sharks = list(Wd.sharks, 8); c.dolphins = list(Wd.dolphins, 8); c.tunas = list(Wd.tunas, 8); c.crawl = Wd.crawl.map((b) => list(b, 8)); c.barras = Wd.barras.map((b) => list(b, 8)); c.turtles = Wd.turtles.map((t) => list(t, 8)); c.reef = Wd.reef.map((t) => list(t, 8)); c.bubbles = list(Wd.bubbles, 8); c.palms = list(Wd.palms, 12); c.glints = list(Wd.glints, 8);
+  c.fish = list(Wd.fish, 8); c.mantas = list(Wd.mantas, 8); c.sharks = list(Wd.sharks, 8); c.dolphins = list(Wd.dolphins, 8); c.tunas = list(Wd.tunas, 8); c.crawl = Wd.crawl.map((b) => list(b, 8)); c.barras = Wd.barras.map((b) => list(b, 8)); c.turtles = Wd.turtles.map((t) => list(t, 8)); c.reef = Wd.reef.map((t) => list(t, 8)); c.bubbles = list(Wd.bubbles, 8); c.palms = list(Wd.palms, 12); c.birds = Wd.birds.map((b) => list(b, 8)); c.glints = list(Wd.glints, 8);
   Q.writeTexture({ texture: tVol, origin: [slot(ci) * CVX / 2, 0, slot(cj) * CVX / 2] }, Wd.volD, { bytesPerRow: CVX, rowsPerImage: NY / 2 }, [CVX / 2, NY / 2, CVX / 2]);
   Q.writeTexture({ texture: tMap, origin: [slot(ci) * 128, slot(cj) * 128] }, Wd.gm, { bytesPerRow: 512 }, [128, 128]);
   return c;
@@ -469,7 +471,7 @@ if (hasTS) {
 
 // ---------------------------------------------------------------- frame
 let hud = false;
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
+let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kj = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
 const TANH = 0.6, NEAR = 0.1, EXPO = 0.62, EXPO_A = 0.27, RAYS = 0.54;
 const submitList = [null];
 const rowOrd = new Uint8Array(CELLS);
@@ -553,6 +555,8 @@ function render() {
   r.setPipeline(pSolid); r.setVertexBuffer(0, vbMesh); r.setIndexBuffer(ibMesh, 'uint32');
   for (const c of vis) { r.setVertexBuffer(1, c.ibS); for (let i = 0; i < 12; i++) { const g = c.solids[i]; if (g[1]) r.drawIndexed(meshes[i].ib.length, g[1], meshes[i].i0, meshes[i].v0, g[0]); } }
   for (const c of vis) if (c.palms.n) { r.setVertexBuffer(1, c.palms.buf); r.drawIndexed(PALM.ib.length, c.palms.n, PALM.i0, PALM.v0, 0); }
+  // shells: only the cells within 25 m
+  for (let k = 0; k < 4; k++) for (const c of vis) { const o = c.shells[k]; if (o.n) { r.setVertexBuffer(1, o.buf); drawCells(r, c, o.start, o.lo, o.hi, 1, SHELL[k], 0, 0, 25); } }
   for (let i = 0; i < NCHUNK; i++) {
     const big = i > 2 && i < 6;
     for (const c of vis) {
@@ -579,6 +583,8 @@ function render() {
   r.setPipeline(pTuna); for (const c of vis) if (c.tunas.n) { r.setVertexBuffer(1, c.tunas.buf); r.drawIndexed(TUNA.ib.length, c.tunas.n, TUNA.i0, TUNA.v0, 0); }
   for (let k = 0; k < 3; k++) { r.setPipeline(pTurtle[k]); for (const c of vis) if (c.turtles[k].n) { r.setVertexBuffer(1, c.turtles[k].buf); r.drawIndexed(TURTLE[k].ib.length, c.turtles[k].n, TURTLE[k].i0, TURTLE[k].v0, 0); } }
   for (let k = 0; k < 4; k++) { r.setPipeline(pReef[k]); for (const c of vis) if (c.reef[k].n) { r.setVertexBuffer(1, c.reef[k].buf); r.drawIndexed(REEF[k].ib.length, c.reef[k].n, REEF[k].i0, REEF[k].v0, 0); } }
+  // sea birds: only seen from above the water
+  if (air) for (let k = 0; k < 3; k++) { r.setPipeline(pBird[k]); for (const c of vis) if (c.birds[k].n) { r.setVertexBuffer(1, c.birds[k].buf); r.drawIndexed(BIRD[k].ib.length, c.birds[k].n, BIRD[k].i0, BIRD[k].v0, 0); } }
   r.setPipeline(pFish); for (const c of vis) if (c.fish.n) { r.setVertexBuffer(1, c.fish.buf); r.drawIndexed(FISH.ib.length, c.fish.n, FISH.i0, FISH.v0, 0); }
   // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
   r.setPipeline(pLeaf); for (const c of vis) if (c.big.n) { r.setVertexBuffer(0, c.big.buf); drawCells(r, c, c.big.start, c.big.lo, c.big.hi, 5, false, 18, 0, 24); }
@@ -720,10 +726,10 @@ function frame(now) {
       else {
         const tgt = g + EYE;
         if (vy > 0 || y > tgt + 0.4) { vy -= 16 * dt; y += vy * dt; if (y < tgt) { y = tgt; vy = 0; } } // in the air: fall
-        else { y += (tgt - y) * (1 - exp(-dt * (tgt - y > 0.4 ? 5 : 14))); vy = ku ? 5 : 0; } // on the ground: follow it
+        else { y += (tgt - y) * (1 - exp(-dt * (tgt - y > 0.4 ? 5 : 14))); vy = ku || kj ? 5 : 0; } // on the ground: follow it (E or Space jumps)
       }
     } else {
-      const sp = fast ? 26 : 7, k = 1 - exp(-dt * 4.5), mu = ku - kd;
+      const sp = fast ? 26 : 7, k = 1 - exp(-dt * 4.5), mu = (ku || kj) - kd; // E or Space rises, Q sinks
       vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k; vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k; vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
       x = F[CX] + vx * dt; y = F[CY] + vy * dt; z = F[CZ] + vz * dt;
       // the swimmer waits at the edge of the built chunks rather than swim into ones that are not there yet
@@ -741,7 +747,7 @@ function frame(now) {
     collide();
   }
   render();
-  minimap(dtr);
+  minimap(dtr); bigMap();
   if (hud) {
     hN++; if (dtr > hMax) hMax = dtr; if (dtr < hMin) hMin = dtr; if (dtr > hPer * 1.5) { hLate++; hTot++; }
     F[HUDT] += dtr / 1000;
@@ -749,67 +755,121 @@ function frame(now) {
   }
 }
 
-// ---------------------------------------------------------------- minimap
-// North up: -z is north, +x is east. Islands (their real coastlines, and the shallows around them), the hand-made area
-// around the start, rings every 200 m, and an arrow for the camera. Drawn every frame without allocating; the
-// coordinates line under it is rewritten 4 times a second.
-const mmC = $('n'), mg = mmC.getContext('2d'), mmBox = $('nm'), mmTxt = $('nc'), MMR = 400; // metres from centre to rim
+// ---------------------------------------------------------------- maps
+// North up: -z is north, +x is east. The minimap (top right, N) shows 400 m around the camera; the large map (M) 1 km.
+// Both show the islands (their real coastlines, and the shallows around them), the hand-made area around the start and
+// an arrow for the camera. They are drawn every frame without allocating (fonts, dashes and labels are made once); the
+// coordinates line under the minimap is rewritten 4 times a second.
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-let mmPx = 0, mmIsl = [], mmCx = 1e9, mmCz = 1e9, mmT = 0;
-function coast(I, grow, px, pz, s, c) {
-  mg.beginPath();
+const num = (v) => (v < 0 ? '−' : '') + abs(round(v));
+function coast(g, I, grow, px, pz, s, c) {
+  g.beginPath();
   for (let k = 0; k <= 40; k++) {
     const th = k / 40 * TAU, Rm = I[2] * (1 + 0.14 * sin(3 * th + I[4]) + 0.08 * sin(5 * th + I[5]) + 0.05 * sin(8 * th + I[6])) + grow;
     const x = c + (I[0] + cos(th) * Rm - px) * s, y = c + (I[1] + sin(th) * Rm - pz) * s;
-    if (k) mg.lineTo(x, y); else mg.moveTo(x, y);
+    if (k) g.lineTo(x, y); else g.moveTo(x, y);
   }
 }
+// islands (shallows, then dry sand), the start area and the camera's arrow, for a map centred on the camera
+function mapContent(g, isl, px, pz, s, c, dp, dash, font) {
+  for (let i = 0; i < isl.length; i++) {
+    coast(g, isl[i], 18, px, pz, s, c); g.fillStyle = '#2fc6c866'; g.fill();
+    coast(g, isl[i], 0, px, pz, s, c); g.fillStyle = '#e9d7a6'; g.fill();
+  }
+  const sx = c - px * s, sz = c - pz * s;
+  g.beginPath(); g.arc(sx, sz, 110 * s, 0, TAU); g.lineWidth = dp; g.strokeStyle = '#ff8fd666'; g.setLineDash(dash); g.stroke(); g.setLineDash(NODASH);
+  g.fillStyle = '#ff8fd6'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('START', sx, sz);
+}
+function arrow(g, c, a) {
+  g.setTransform(1, 0, 0, 1, c, c); g.rotate(F[YAW]);
+  g.beginPath(); g.moveTo(0, -9 * a); g.lineTo(6 * a, 7 * a); g.lineTo(0, 3.5 * a); g.lineTo(-6 * a, 7 * a); g.closePath();
+  g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5 * a; g.strokeStyle = '#03222d'; g.stroke();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+const NODASH = [];
+
+// minimap
+const mmC = $('n'), mg = mmC.getContext('2d'), mmBox = $('nm'), mmTxt = $('nc'), MMR = 400; // metres from centre to rim
+const mmDash = [0, 0], mmF = ['', ''];
+let mmPx = 0, mmIsl = [], mmCx = 1e9, mmCz = 1e9, mmT = 0;
 function minimap(dtr) {
   if (mmBox.hidden || menu) return;
   const S = mmC.clientWidth * devicePixelRatio | 0; if (!S) return;
-  if (S !== mmPx) { mmC.width = mmC.height = mmPx = S; }
-  const px = F[CX], pz = F[CZ], c = S / 2, dp = S / 160, s = (c - 14 * dp) / MMR;
+  const c = S / 2, dp = S / 160, s = (c - 14 * dp) / MMR;
+  if (S !== mmPx) { mmC.width = mmC.height = mmPx = S; mmDash[0] = mmDash[1] = 3 * dp; mmF[0] = `800 ${9 * dp}px system-ui, sans-serif`; mmF[1] = `900 ${12 * dp}px system-ui, sans-serif`; }
+  const px = F[CX], pz = F[CZ];
   if (abs(px - mmCx) > 150 || abs(pz - mmCz) > 150) { mmCx = px; mmCz = pz; mmIsl = islesNear(px - MMR - 300, pz - MMR - 300, px + MMR + 300, pz + MMR + 300); }
   mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, S, S);
   mg.save(); mg.beginPath(); mg.arc(c, c, c - dp, 0, TAU); mg.fillStyle = '#062c3ae6'; mg.fill(); mg.clip();
   mg.lineWidth = dp; mg.strokeStyle = '#7ff3ff22';
   for (let k = 200; k < MMR + 200; k += 200) { mg.beginPath(); mg.arc(c, c, k * s, 0, TAU); mg.stroke(); }
-  for (let i = 0; i < mmIsl.length; i++) {
-    const I = mmIsl[i];
-    coast(I, 18, px, pz, s, c); mg.fillStyle = '#2fc6c866'; mg.fill(); // shallows
-    coast(I, 0, px, pz, s, c); mg.fillStyle = '#e9d7a6'; mg.fill(); // dry sand
-  }
-  // the hand-made scenes around the start
-  const sx = c - px * s, sz = c - pz * s;
-  mg.beginPath(); mg.arc(sx, sz, 110 * s, 0, TAU); mg.strokeStyle = '#ff8fd666'; mg.setLineDash([3 * dp, 3 * dp]); mg.stroke(); mg.setLineDash([]);
-  mg.fillStyle = '#ff8fd6'; mg.font = `800 ${9 * dp}px system-ui, sans-serif`; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('START', sx, sz);
+  mapContent(mg, mmIsl, px, pz, s, c, dp, mmDash, mmF[0]);
   mg.restore();
   // rim and compass letters
   mg.beginPath(); mg.arc(c, c, c - dp, 0, TAU); mg.lineWidth = 1.5 * dp; mg.strokeStyle = '#7ff3ffb3'; mg.stroke();
-  mg.font = `900 ${12 * dp}px system-ui, sans-serif`; mg.textAlign = 'center'; mg.textBaseline = 'middle';
+  mg.font = mmF[1]; mg.textAlign = 'center'; mg.textBaseline = 'middle';
   const e = c - 8 * dp;
   mg.fillStyle = '#ff6b6b'; mg.fillText('N', c, c - e);
   mg.fillStyle = '#e8fbff'; mg.fillText('S', c, c + e); mg.fillText('E', c + e, c); mg.fillText('W', c - e, c);
-  // the camera: an arrow along its heading
-  mg.translate(c, c); mg.rotate(F[YAW]);
-  mg.beginPath(); mg.moveTo(0, -9 * dp); mg.lineTo(6 * dp, 7 * dp); mg.lineTo(0, 3.5 * dp); mg.lineTo(-6 * dp, 7 * dp); mg.closePath();
-  mg.fillStyle = '#fff'; mg.fill(); mg.lineWidth = 1.5 * dp; mg.strokeStyle = '#03222d'; mg.stroke();
+  arrow(mg, c, dp);
   if ((mmT += dtr) > 250) {
     mmT = 0;
     let hd = (F[YAW] * 180 / PI) % 360; if (hd < 0) hd += 360;
-    const y = F[CY], n = (v) => (v < 0 ? '−' : '') + abs(round(v));
-    mmTxt.textContent = `x ${n(px)}  z ${n(pz)}\n${y < 0 ? `${round(-y)} m deep` : `${y.toFixed(1)} m up`} · ${COMPASS[round(hd / 45) % 8]} ${String(round(hd) % 360).padStart(3, '0')}°`;
+    const y = F[CY];
+    mmTxt.textContent = `x ${num(px)}  z ${num(pz)}\n${y < 0 ? `${round(-y)} m deep` : `${y.toFixed(1)} m up`} · ${COMPASS[round(hd / 45) % 8]} ${String(round(hd) % 360).padStart(3, '0')}°`;
   }
+}
+
+// large map: a square 2 km across, a grid every 250 m labelled with its coordinates, each island labelled with where it
+// is, a scale bar
+const bmC = $('bc'), bg = bmC.getContext('2d'), bmBox = $('bm'), BMR = 1000, BMG = 250;
+const bmDash = [0, 0], bmF = ['', '', '', ''], gridL = [new Map(), new Map()];
+let bmPx = 0, bmIsl = [], bmIslL = [], bmCx = 1e9, bmCz = 1e9;
+const gridLabel = (axis, v) => { const m = gridL[axis]; let t = m.get(v); if (t === undefined) m.set(v, t = (axis ? 'z ' : 'x ') + num(v)); return t; };
+// a compass letter on a dark disc, so it reads over the islands and labels under it
+function compass(g, t, x, y, dp, col) { g.beginPath(); g.arc(x, y, 15 * dp, 0, TAU); g.fillStyle = '#062c3ae6'; g.fill(); g.lineWidth = dp; g.strokeStyle = '#7ff3ff80'; g.stroke(); g.fillStyle = col; g.fillText(t, x, y + dp); }
+function bigMap() {
+  if (bmBox.hidden || menu) return;
+  const S = bmC.clientWidth * devicePixelRatio | 0; if (!S) return;
+  const c = S / 2, dp = S / 600, s = S / (2 * BMR);
+  if (S !== bmPx) {
+    bmC.width = bmC.height = bmPx = S; bmDash[0] = bmDash[1] = 5 * dp;
+    bmF[0] = `800 ${12 * dp}px system-ui, sans-serif`; bmF[1] = `600 ${10 * dp}px ui-monospace, Consolas, monospace`; bmF[2] = `900 ${20 * dp}px system-ui, sans-serif`; bmF[3] = `800 ${11 * dp}px system-ui, sans-serif`;
+  }
+  const px = F[CX], pz = F[CZ];
+  if (abs(px - bmCx) > 250 || abs(pz - bmCz) > 250) {
+    bmCx = px; bmCz = pz; bmIsl = islesNear(px - BMR - 400, pz - BMR - 400, px + BMR + 400, pz + BMR + 400);
+    bmIslL = bmIsl.map((I) => `${num(I[0])}, ${num(I[1])}`);
+  }
+  bg.setTransform(1, 0, 0, 1, 0, 0); bg.fillStyle = '#062c3af2'; bg.fillRect(0, 0, S, S);
+  // grid, labelled along the bottom (x) and the left (z)
+  bg.lineWidth = dp; bg.strokeStyle = '#7ff3ff1f'; bg.fillStyle = '#7ff3ffa0'; bg.font = bmF[1];
+  bg.textAlign = 'left'; bg.textBaseline = 'bottom';
+  for (let v = ceil((px - BMR) / BMG) * BMG; v <= px + BMR; v += BMG) { const x = c + (v - px) * s; bg.beginPath(); bg.moveTo(x, 0); bg.lineTo(x, S); bg.stroke(); bg.fillText(gridLabel(0, v), x + 3 * dp, S - 3 * dp); }
+  for (let v = ceil((pz - BMR) / BMG) * BMG; v <= pz + BMR; v += BMG) { const y = c + (v - pz) * s; bg.beginPath(); bg.moveTo(0, y); bg.lineTo(S, y); bg.stroke(); bg.fillText(gridLabel(1, v), 4 * dp, y - 2 * dp); }
+  mapContent(bg, bmIsl, px, pz, s, c, 1.5 * dp, bmDash, bmF[0]);
+  bg.font = bmF[1]; bg.fillStyle = '#e9d7a6'; bg.textAlign = 'center'; bg.textBaseline = 'top';
+  for (let i = 0; i < bmIsl.length; i++) { const I = bmIsl[i]; bg.fillText(bmIslL[i], c + (I[0] - px) * s, c + (I[1] - pz + I[2] * 1.3 + 22) * s); }
+  // compass letters on the edges, the title, a 200 m scale bar
+  bg.font = bmF[2]; bg.textAlign = 'center'; bg.textBaseline = 'middle';
+  compass(bg, 'N', c, 20 * dp, dp, '#ff6b6b'); compass(bg, 'S', c, S - 34 * dp, dp, '#e8fbff');
+  compass(bg, 'E', S - 20 * dp, c, dp, '#e8fbff'); compass(bg, 'W', 56 * dp, c, dp, '#e8fbff');
+  bg.font = bmF[3]; bg.textAlign = 'left'; bg.textBaseline = 'top'; bg.fillStyle = '#7ff3ff'; bg.fillText('MAP · M TO CLOSE', 12 * dp, 10 * dp);
+  const bw = 200 * s, bx = S - 16 * dp - bw, by = S - 30 * dp;
+  bg.fillStyle = '#e8fbff'; bg.fillRect(bx, by, bw, 2 * dp); bg.fillRect(bx, by - 4 * dp, dp, 6 * dp); bg.fillRect(bx + bw - dp, by - 4 * dp, dp, 6 * dp);
+  bg.textAlign = 'center'; bg.textBaseline = 'bottom'; bg.fillText('200 m', bx + bw / 2, by - 4 * dp);
+  arrow(bg, c, 1.6 * dp);
 }
 
 // ---------------------------------------------------------------- input
 const key = (e, v) => {
   switch (e.code) {
     case 'KeyW': kf = v; break; case 'KeyS': kb = v; break; case 'KeyA': kl = v; break; case 'KeyD': kr = v; break;
-    case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
+    case 'KeyE': ku = v; break; case 'Space': kj = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
-      else if (e.code === 'KeyM') mute();
+      else if (e.code === 'KeyP') mute();
+      else if (e.code === 'KeyM') bmBox.hidden = !bmBox.hidden;
       else if (e.code === 'KeyN') mmBox.hidden = !mmBox.hidden;
       else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit7') goPose(e.code.charCodeAt(5) - 49);
@@ -817,9 +877,13 @@ const key = (e, v) => {
   }
 };
 // behind the menu only the stats and mute keys work
-addEventListener('keydown', (e) => { if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
+addEventListener('keydown', (e) => {
+  if (menu && e.code !== 'KeyH' && e.code !== 'KeyP') return;
+  if (e.code === 'Space') e.preventDefault(); // not a click on whatever button has focus
+  sound(); key(e, 1);
+});
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; };
+const release = () => { kf = kb = kl = kr = ku = kj = kd = ks = 0; tId = -1; tN = 0; };
 const capture = () => { sound(); const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
 canvas.addEventListener('click', capture);
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });

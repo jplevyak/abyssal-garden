@@ -43,7 +43,7 @@ h1 {
 p { margin: 0; }
 #a { display: grid; width: 27em; max-width: 100%; }
 #a > * { grid-area: 1/1; transition: opacity .8s, visibility .8s; }
-#s, #w, #q, #k, #h { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
+#s, #w, #q, #v, #k, #h { font-size: .8em; letter-spacing: .12em; text-transform: uppercase; }
 #w { margin-top: 1.2em; color: #7ff3ff; text-wrap: balance; }
 
 /* loading bar */
@@ -79,8 +79,8 @@ button:active, a:active { transform: translateY(.1em); filter: brightness(.9); }
 a + a { background: #ff5e5b; color: #fff; }
 svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 
-/* dark plates under the dive button: detail level, list of controls, touch hint */
-#q, #k, #h { padding: 1em 1.6em; border-radius: .7em; background: #03131cb3; }
+/* dark plates under the dive button: detail level, volume, list of controls, touch hint */
+#q, #v, #k, #h { padding: 1em 1.6em; border-radius: .7em; background: #03131cb3; }
 
 /* detail level: three buttons in a row, the current one lit */
 #q { display: flex; align-items: center; gap: .4em; padding: .4em; }
@@ -88,6 +88,12 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 #q button { flex: 1.2; padding: .7em 0; background: none; box-shadow: none; color: #e8fbff; }
 #q button:hover { background: #7ff3ff33; }
 #q .on { background: linear-gradient(#9ff6ff, #19c3d6); box-shadow: inset 0 -.2em #0003; color: #03222d; pointer-events: none; }
+
+/* volume: label, slider, level */
+#v { display: flex; align-items: center; gap: 1em; padding: .55em 1.2em; }
+#v span { color: #7ff3ff; }
+#v input { flex: 1; min-width: 0; margin: 0; accent-color: #19c3d6; cursor: pointer; }
+#v output { width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* list of controls: two groups, key caps right-aligned against their labels */
 #k { display: flex; justify-content: center; gap: 2em; text-align: left; }
@@ -113,12 +119,20 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 }
 .g #o { display: flex; }
 .p #o { display: none; }
-/* minimap (bottom right) with the coordinates under it; N hides it */
-#nm { position: absolute; right: 1em; bottom: 1em; display: none; justify-items: center; gap: .35em; pointer-events: none; }
+/* minimap (top right, below the menu button while that shows) with the coordinates under it; N hides it */
+#nm { position: absolute; right: 1em; top: 1em; display: none; justify-items: center; gap: .35em; pointer-events: none; }
 .g #nm:not([hidden]) { display: grid; }
 #nm canvas {
   position: static; width: clamp(130px, 12em, 300px); height: auto; aspect-ratio: 1; cursor: default;
   filter: drop-shadow(0 .3em .8em #0009); transform: none; transition: none; opacity: 1;
+}
+.g:not(.p) #nm { top: 3.8em; }
+/* large map (M), over the middle of the scene */
+#bm { position: absolute; inset: 0; display: none; place-items: center; background: #03131c66; pointer-events: none; }
+.g #bm:not([hidden]) { display: grid; }
+#bm canvas {
+  position: static; width: min(86vmin, 960px); height: auto; aspect-ratio: 1; border-radius: .8em; cursor: default;
+  box-shadow: 0 0 0 2px #7ff3ffb3, 0 1em 3em #000c; filter: none; transform: none; transition: none; opacity: 1;
 }
 #nc { margin: 0; font: .75em/1.5 ui-monospace, Consolas, monospace; text-align: center; white-space: pre; text-shadow: 0 1px 4px #000; }
 #i {
@@ -129,6 +143,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 </head>
 <body class=l>
 <canvas id=c></canvas>
+<div id=bm hidden><canvas id=bc></canvas></div>
 <div id=nm><canvas id=n></canvas><p id=nc></p></div>
 <div id=m>
   <h1>Abyssal Garden</h1>
@@ -137,18 +152,21 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
     <div id=g>
       <button id=d>Dive in</button>
       <p id=q><span>Detail</span><button>Low</button><button>Medium</button><button>High</button></p>
+      <p id=v><span>Volume</span><input id=vs type=range min=0 max=100 aria-label=Volume><output id=vn></output></p>
       <div id=k>
         <p>
           <i><b>W</b><b>A</b><b>S</b><b>D</b></i>Swim / walk
-          <i><b>Q</b><b>E</b></i>Down / up, jump
+          <i><b>Q</b><b>E</b></i>Down / up
+          <i><b>Space</b></i>Up, jump
           <i><b>Shift</b></i>Faster
           <i><b>1</b>–<b>7</b></i>Viewpoints
         </p>
         <p>
           <i><b>Esc</b></i>Menu
-          <i><b>M</b></i>Mute
+          <i><b>M</b></i>Map
+          <i><b>N</b></i>Minimap
+          <i><b>P</b></i>Mute
           <i><b>H</b></i>Stats
-          <i><b>N</b></i>Map
         </p>
       </div>
       <p id=h>Hold to swim forward · slide to steer · second finger to go faster</p>

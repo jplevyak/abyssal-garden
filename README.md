@@ -22,7 +22,7 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 - **A sunken wooden ship**, a **giant stone whale tail**, rock arches, canyons and floating boulders
 - **Manta rays**, schools of fish, rising bubbles and drifting particles
 - **A purple grotto** with glowing magenta ground cover, coral and barrel sponges
-- **Sandy islands** that rise out of the sea: swim up a sandy slope, wade ashore and walk or run over the dunes under an open sky
+- **Sandy islands** that rise out of the sea: swim up a sandy slope, wade ashore and walk or run over the dunes under an open sky, among palm groves, rock outcrops and shells along the waterline, with gulls wheeling overhead, pelicans gliding in a line along the shore and cormorants skimming the water
 - **A soundscape** made up as you listen: a deep rumble, distant whale calls, soft chimes and bubbles
 
 | | |
@@ -38,18 +38,19 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 |---|---|
 | Look around | Move the mouse |
 | Swim (or walk, on an island) | `W` `A` `S` `D` |
-| Up / down (jump, on an island) | `E` / `Q` |
+| Up / down (jump, on an island) | `E` or `Space` / `Q` |
 | Swim faster (run, on an island) | Hold `Shift` |
 | Jump to a viewpoint | `1` to `6` (the spots in the screenshots), `7` the beach of the nearest island |
 | Menu | `Esc` releases the mouse and opens the menu with the list of controls; **Resume** takes you back |
-| Sound on / off | `M` (sound starts when you dive in) |
+| Sound on / off | `P` (sound starts when you dive in); the **Volume** slider in the menu sets the level |
 | Performance stats | `H` |
-| Map on / off | `N` (north is up; the line under it gives your position, depth and heading) |
+| Large map | `M` (2 km across, with a coordinate grid and every island's position) |
+| Minimap on / off | `N` (top right, north up; the line under it gives your position, depth and heading) |
 | Detail level | **Low**, **Medium** or **High** in the menu (reloads the page) |
 
 The sea has no edge: keep swimming and new seabed, kelp, rocks and fish are made ahead of you, while what you left behind is let go. The hand-made scenes (the ship, the whale tail, the grotto) are around where you start. Press `1` to `6` to jump back to them.
 
-Every few hundred metres a sandy island rises out of the sea; the first is about 200 m east of where you start. The map in the corner shows the islands around you, out to 400 m. Swim into its shallows and you stand up and walk ashore at eye height; walk back into water deeper than you are tall and you swim again.
+Every few hundred metres a sandy island rises out of the sea; the first is about 200 m east of where you start. Swim into an island's shallows and you stand up and walk ashore at eye height; walk back into water deeper than you are tall and you swim again. The minimap in the corner shows the islands around you out to 400 m; `M` opens a large map 2 km across.
 
 The seabed, cliffs and arches are solid: you glide along the rock instead of swimming into it, and you still fit through every tunnel and arch. Kelp, plants, corals, sponges, loose rocks, the floating boulders, the ship and the whale tail you can swim through.
 

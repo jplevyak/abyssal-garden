@@ -462,6 +462,75 @@ function* makeChunk(D, T, ci, cj) {
     palms.push(x, lo - 0.2, z, sc, q[0], q[1], q[2], q[3], 6, sd, 1, 0);
   }
 
+  // --- rocks on the islands: outcrops (a boulder with stones around it) where a noise field says so, single stones
+  // elsewhere, in four kinds of rock that hold over a stretch of shore (mat 7; the kind is floor(seed * 4)).
+  if (isles.length) {
+    const top = (x, z) => { const f = floorsAt(x, z); if (!f.length) return null; let lo = f[0] - 1, hi = f[0] + 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (Dw(x, m, z) > 0) lo = m; else hi = m; } return lo; };
+    const stone = (x, z, sc, kind, ih) => {
+      if (!inC(x, z)) return;
+      const y = top(x, z); if (y === null || abs(y - ih) > 1.2) return;
+      solid(rnd() * 4 | 0, x, y - sc * rr(0.2, 0.45), z, sc, qRand(), 7, (kind + rnd() * 0.999) / 4, 1, 0);
+    };
+    cs(18);
+    for (let gx = X0 + 1.5; gx < X1; gx += 3) for (let gz = Z0 + 1.5; gz < Z1; gz += 3) {
+      const x = gx + rr(-1.4, 1.4), z = gz + rr(-1.4, 1.4), u = rnd(), v = rnd();
+      const ih = isleH(isles, x, z); if (ih < -1.3) continue;
+      const rock = sstep(0.5, 0.66, fbm(x * 0.03, 21, z * 0.03, 3)), kind = min(3, fbm(x * 0.045, 33, z * 0.045, 2) * 6 - 1 | 0);
+      if (u > 0.012 + 0.22 * rock || nearPose(x, z, 6)) continue;
+      const sc = v < 0.6 ? rr(0.12, 0.4) : v < 0.9 ? rr(0.4, 1.1) : rr(1.2, 2.8) * (0.6 + 0.5 * rock);
+      stone(x, z, sc, max(kind, 0), ih);
+      if (sc > 1) for (let k = 3 + (rnd() * 5 | 0); k > 0; k--) { const a = rnd() * TAU, d = sc * rr(1, 2.2); stone(x + cos(a) * d, z + sin(a) * d, rr(0.12, 0.5) * sc * 0.6, max(kind, 0), ih); }
+    }
+  }
+
+  // --- shells (0 scallop, 1 whelk, 2 cowrie, 3 moon snail), in cells so that only the near ones are drawn: thick along
+  // the islands' waterline, sparse over the sea floor (more on its sandy patches, and bigger). They are only a centimetre
+  // or a few tall, so they go on the terrain mesh's own triangles (a random point on each up-facing one, by its area):
+  // the smooth surface the density grid gives can lie a few cm under the drawn ground.
+  const shells = Array.from({ length: 4 }, () => Array.from({ length: nCells }, () => []));
+  {
+    cs(19);
+    const wp = T.wp, ib = T.ib;
+    for (let t = 0; t < ib.length; t += 3) {
+      if (!(t & 32767)) yield;
+      const a = ib[t] * 3, b = ib[t + 1] * 3, c = ib[t + 2] * 3, ya = wp[a + 1];
+      if (ya > 3) continue;
+      const ux = wp[b] - wp[a], uy = wp[b + 1] - ya, uz = wp[b + 2] - wp[a + 2], vx = wp[c] - wp[a], vy = wp[c + 1] - ya, vz = wp[c + 2] - wp[a + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = hypot(nx, ny, nz) || 1;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      if (ny < 0.75 * l || rnd() > 0.16 * ny) continue; // 0.32 a square metre (ny is twice the area seen from above)
+      let r1 = rnd(), r2 = rnd(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+      const x = wp[a] + ux * r1 + vx * r2, y = ya + uy * r1 + vy * r2, z = wp[a + 2] + uz * r1 + vz * r2;
+      const u = rnd(), k = u < 0.4 ? 0 : u < 0.65 ? 1 : u < 0.85 ? 2 : 3, yaw = rnd() * TAU, sd = rnd(), w = rnd(), v = rnd();
+      if (!inC(x, z)) continue;
+      const ih = isles.length ? isleH(isles, x, z) : -99, beach = ih >= -0.5 && ih <= 2.1 && abs(y - ih) <= 0.5;
+      if (!beach && (y > -1 || w > 0.06 + 0.24 * sstep(0.42, 0.6, fbm(x * 0.04, 3, z * 0.04, 3)))) continue; // the sea floor: 0.02 to 0.1 a square metre
+      if (nth++ % THIN) continue;
+      const sc = [[0.035, 0.065], [0.055, 0.1], [0.04, 0.08], [0.04, 0.07]][k].reduce((p, q) => p + (q - p) * v) * (beach ? 1 : 1.4);
+      // whelks lie on their side, the others flat; all tilted to the ground's slope
+      const q = qMul(qFromY(nx / l, ny / l, nz / l), k === 1 ? qMul(qAxis(0, 1, 0, yaw), qAxis(0, 0, 1, PI / 2 + rr(-0.3, 0.3))) : qMul(qAxis(0, 1, 0, yaw), qAxis(1, 0, 0, rr(-0.15, 0.15))));
+      // the seed's third slot is 1 / scale, so the shader can draw its patterns in the shell's own units
+      shells[k][cellOf(x, z)].push(x, y + 0.005 - sc * (k === 1 ? 0.08 : 0), z, sc, q[0], q[1], q[2], q[3], 8 + k, sd, 1 / sc, 0);
+    }
+  }
+
+  // --- sea birds around the islands whose middle is in this chunk: gulls wheeling high over them, pelicans gliding in a
+  // line low along the shore, cormorants skimming the water further out. [x, y, z, R, phase, speed, size, seed]
+  const birds = [[], [], []];
+  cs(17);
+  for (const I of isles) if (inC(I[0], I[1])) {
+    const coast = I[2] * 1.3;
+    for (let n = 2 + (rnd() * 3 | 0); n > 0; n--) {
+      const R = rr(14, 42), cx = I[0] + rr(-15, 15), cz = I[1] + rr(-15, 15), y = I[3] + rr(13, 24), dir = rnd() < 0.5 ? 1 : -1, v = rr(8, 12), ph = rnd() * TAU;
+      for (let k = 3 + (rnd() * 5 | 0); k > 0; k--) birds[0].push(cx + rr(-4, 4), y + rr(-3, 3), cz + rr(-4, 4), R * rr(0.8, 1.2), ph + rr(-0.7, 0.7), dir * v / R * rr(0.9, 1.1), rr(0.55, 0.66), rnd());
+    }
+    for (let n = 1 + (rnd() < 0.4); n > 0; n--) {
+      const R = coast + rr(14, 30), y = rr(2.6, 4.5), w = (rnd() < 0.5 ? 1 : -1) * rr(9, 11) / R, ph = rnd() * TAU;
+      for (let k = 0, c = 3 + (rnd() * 4 | 0); k < c; k++) birds[1].push(I[0], y + rr(-0.3, 0.3), I[1], R + rr(-1, 1), ph - k * 3.6 / R * Math.sign(w), w, rr(0.9, 1.02), rnd());
+    }
+    for (let n = 2 + (rnd() * 3 | 0); n > 0; n--) { const R = coast + rr(8, 45); birds[2].push(I[0], rr(1.6, 3), I[1], R, rnd() * TAU, (rnd() < 0.5 ? 1 : -1) * rr(14, 18) / R, rr(0.8, 0.92), rnd()); }
+  }
+
   // --- ground map of the chunk: r magenta cover, g island ground height (0: none, else -48 + 64 g m), b purple zone, a sand
   const gm = new Uint8Array(128 * 128 * 4);
   for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) {
@@ -555,7 +624,7 @@ function* makeChunk(D, T, ci, cj) {
     for (let c = 0; c < nCells; c++) { const a = L[c]; for (let i = 0; i < a.length; i += 12) { for (let j = 0; j < 12; j++) data[k++] = a[i + j]; lo[c] = min(lo[c], a[i + 1] - 3); hi[c] = max(hi[c], a[i + 1] + 3); } }
     return { data, n, start, lo, hi };
   };
-  return { glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), palms: new Float32Array(palms), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), sharks: new Float32Array(sharks), dolphins: new Float32Array(dolphins), tunas: new Float32Array(tunas), crawl: crawl.map((c) => new Float32Array(c)), barras: barras.map((b) => new Float32Array(b)), turtles: turtles.map((t) => new Float32Array(t)), reef: reef.map((t) => new Float32Array(t)), ci, cj };
+  return { glints: new Float32Array(glints), chunks: chunks.map(packC), props: props.map(packC), big: pack(big), bigF: pack(big, 2, 1.5), small: pack(small), solids: { data: new Float32Array(sol.data), ranges: sol.ranges }, bubbles: new Float32Array(bubbles), palms: new Float32Array(palms), shells: shells.map(packC), birds: birds.map((b) => new Float32Array(b)), volD, gm, fish: new Float32Array(fish), mantas: new Float32Array(mantas), sharks: new Float32Array(sharks), dolphins: new Float32Array(dolphins), tunas: new Float32Array(tunas), crawl: crawl.map((c) => new Float32Array(c)), barras: barras.map((b) => new Float32Array(b)), turtles: turtles.map((t) => new Float32Array(t)), reef: reef.map((t) => new Float32Array(t)), ci, cj };
 }
 const fract = (x) => x - floor(x);
 
@@ -862,6 +931,77 @@ function meshReef(kind) {
 }
 // seafloor crawlers, aux = how much a vertex moves with the walking legs (0 body, -1 eyes). 0 crab (walks sideways, +x is the
 // claw end), 1 spiny lobster (walks forward, long antennae). About 0.4 m across.
+// sea bird (0 gull, 1 pelican, 2 cormorant), about one unit from tail to bill tip, flying along +z with its wings
+// along x. aux (normal.w) is 0 on the body and runs 0 -> +-1 from a wing's root to its tip (vsBird flaps by it).
+function meshBird(kind) {
+  const m = new Mesh(), zero = () => 0;
+  // body, neck, head and bill as one tube: z, y, radius
+  const B = [
+    [[-0.45, 0, 0.03], [-0.32, 0, 0.075], [-0.12, -0.01, 0.1], [0.08, 0, 0.09], [0.22, 0.03, 0.06], [0.31, 0.05, 0.065], [0.39, 0.05, 0.05], [0.41, 0.048, 0.022], [0.52, 0.04, 0.006]],
+    [[-0.45, 0, 0.04], [-0.3, 0, 0.1], [-0.1, -0.01, 0.13], [0.1, 0.02, 0.11], [0.2, 0.08, 0.07], [0.3, 0.12, 0.075], [0.36, 0.12, 0.05], [0.38, 0.115, 0.032], [0.7, 0.085, 0.026], [0.95, 0.06, 0.012]],
+    [[-0.5, 0, 0.03], [-0.34, 0, 0.065], [-0.12, -0.01, 0.085], [0.1, 0, 0.07], [0.26, 0.02, 0.045], [0.42, 0.04, 0.035], [0.52, 0.05, 0.045], [0.57, 0.05, 0.03], [0.59, 0.05, 0.016], [0.69, 0.04, 0.006]]][kind];
+  m.tube(B.map((p) => [0, p[1], p[0]]), (k) => B[k][2], 8, true, zero);
+  // tail fan
+  const tw = [0.13, 0.12, 0.09][kind], tl = [0.27, 0.22, 0.3][kind], z0 = B[0][0] + 0.06;
+  m.quad(m.v(-0.04, 0, z0, 0), m.v(0.04, 0, z0, 0), m.v(tw, 0, z0 - tl, 0), m.v(-tw, 0, z0 - tl, 0));
+  // wings: span W per side, root chord C, swept back at the tip by SW; gulls' wings are long and pointed, pelicans'
+  // broad, cormorants' short
+  const W = [1.15, 1.05, 0.85][kind], C = [0.3, 0.36, 0.27][kind], SW = [0.24, 0.06, 0.12][kind], NS = 10;
+  for (const s of [1, -1]) {
+    let prev = null;
+    for (let j = 0; j <= NS; j++) {
+      const u = j / NS, x = s * (0.07 + (W - 0.07) * u), le = 0.12 - SW * u * u, ch = kind === 1 ? C * (1 - 0.3 * u * u * u) : C * (1 - 0.8 * u * u) + 0.03;
+      const y = 0.04 * sin(PI * u) * (kind === 0 ? 1 : 0.4), a = s * u;
+      const st = [m.v(x, y, le, a), m.v(x, y - 0.01, le - ch, a)];
+      if (prev) { if (s > 0) m.quad(prev[0], st[0], st[1], prev[1]); else m.quad(prev[0], prev[1], st[1], st[0]); }
+      prev = st;
+    }
+  }
+  return m;
+}
+// sea shells, about one unit across: 0 a ribbed scallop (a dome, convex side up, open below; aux runs 0 -> 1 out from
+// the hinge), 1 a whelk (a cone along +y with a whorl wound round it five times, open at the bottom; aux is the place
+// across the whorl, 0 -> 1, for its band), 2 a cowrie, 3 a moon snail (see below).
+function meshShell(kind) {
+  const m = new Mesh();
+  if (kind === 0) {
+    const NR = 8, NA = 18, apex = m.v(0, 0.24, -0.4, 0), rows = [];
+    for (let i = 1; i <= NR; i++) {
+      const r = i / NR, row = [];
+      for (let j = 0; j <= NA; j++) { const a = (j / NA * 2 - 1) * 1.15; row.push(m.v(r * sin(a) * 0.9, 0.22 * (1 - r * r) + 0.02 + 0.03 * r * abs(sin(a * 9)), r * cos(a) - 0.4, r)); }
+      rows.push(row);
+    }
+    for (let j = 0; j < NA; j++) m.tri(apex, rows[0][j + 1], rows[0][j]);
+    for (let i = 0; i < NR - 1; i++) for (let j = 0; j < NA; j++) m.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
+  } else if (kind === 1) {
+    const NT = 48, NU = 18, rows = [];
+    for (let i = 0; i <= NT; i++) {
+      const t = i / NT, R = 0.34 * pow(1 - t, 1.05) + 0.004, row = [];
+      for (let j = 0; j <= NU; j++) {
+        const a = j / NU * TAU, gw = (t * 5 - a / TAU + 10) % 1, r = R * (0.78 + 0.22 * pow(sin(PI * gw), 0.6));
+        row.push(m.v(r * cos(a), t * 1.05 - 0.4, r * sin(a), gw));
+      }
+      rows.push(row);
+    }
+    for (let i = 0; i < NT; i++) for (let j = 0; j < NU; j++) m.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]);
+  } else if (kind === 2) {
+    // cowrie: a glossy egg along z, high-domed above and flat below; aux 0 on the base -> 1 on the crown
+    const NL = 16, NA = 24, rows = [];
+    for (let i = 0; i <= NL; i++) {
+      const th = i / NL * PI, s = sin(th), zz = 0.5 * cos(th), row = [];
+      for (let j = 0; j <= NA; j++) { const a = j / NA * TAU, sa = sin(a); row.push(m.v(0.31 * s * cos(a), (sa > 0 ? 0.34 : 0.06) * s * sa + 0.06 * s, zz, 0.5 + 0.5 * sa)); }
+      rows.push(row);
+    }
+    for (let i = 0; i < NL; i++) for (let j = 0; j < NA; j++) m.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
+  } else {
+    // moon snail: a round tube wound in a flat, widening spiral (three turns, a low spire at the middle), open at its
+    // mouth; aux runs 0 -> 1 from the apex to the mouth
+    const N = 60, TURNS = 3, b = Math.log(2.3) / TAU, R1 = 0.4, pts = [];
+    for (let k = 0; k <= N; k++) { const th = k / N * TURNS * TAU, R = R1 * Math.exp(b * (th - TURNS * TAU)), r = 0.62 * R; pts.push([R * cos(th), r + 0.22 * (1 - R / R1), R * sin(th)]); }
+    m.tube(pts, (k) => 0.62 * R1 * Math.exp(b * (k / N - 1) * TURNS * TAU), 14, false, (k) => k / N);
+  }
+  return m;
+}
 // palm tree, about 8 m tall: a ringed trunk curving over towards +x, and a crown of drooping fronds with jagged edges
 // (leaflets). aux (normal.w) < 0 on the trunk, and runs 0 -> 1 from a frond's base to its tip.
 function meshPalm() {

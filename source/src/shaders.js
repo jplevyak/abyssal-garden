@@ -435,6 +435,52 @@ fn tri(p: vec3f, n: vec3f, s: f32) -> TP {
     alb *= .35 + .65 * ss(0., .12, min(pk, 1. - pk));
     alb = mix(alb, vec3f(.08, .22, .16), ss(.5, .7, A.c) * .6);
     gloss = .2; bump = .7;
+  } else if (mat == 7) {
+    // island rock, four kinds (floor(seed * 4)): speckled grey granite, black basalt, pale pitted limestone, banded red
+    // sandstone; dark and glossy where the swell wets it, green with weed under the water
+    let kind = i32(sd * 4.); let y = i.wp.y;
+    if (kind == 0) { alb = mix(vec3f(.36, .35, .33), vec3f(.62, .60, .56), B.c) * (.75 + .4 * C.h) * (1. - .65 * ss(.6, .7, F.c)); }
+    else if (kind == 1) { alb = vec3f(.075, .075, .085) * (.7 + .8 * B.h) * (.85 + .3 * C.c); }
+    else if (kind == 2) { alb = vec3f(.74, .70, .60) * (.7 + .4 * B.h) * (1. - .55 * ss(.3, .12, C.h)); }
+    else { alb = mix(vec3f(.52, .28, .17), vec3f(.72, .50, .34), ss(.3, .7, fract(i.op.y * 2.3 + B.h * .7 + A.c))) * (.8 + .3 * A.h); }
+    let wet = ss(1.3, .2, y);
+    alb *= mix(1., .5, wet); gloss = mix(.08, .55, wet * ss(-1., .3, y)); bump = 1.3;
+    alb = mix(alb, vec3f(.05, .15, .07) * (.6 + .6 * B.h), ss(.0, -1.2, y) * .7);
+  } else if (mat >= 8) {
+    // shells (8 scallop, 9 whelk, 10 cowrie, 11 moon snail); lp is the place on the mesh (m.z is 1 / scale)
+    let hue = fract(sd * 3.7); let lp = (i.op - sd * 37.) * i.m.z;
+    gloss = .5; bump = .15;
+    if (mat <= 9) {
+      // cream, pink or orange; the scallop with growth rings and radial ribs, the whelk with a dark band wound along its
+      // whorls (aux runs out from the hinge / along the spire)
+      var sc = mix(vec3f(.86, .79, .67), vec3f(.88, .56, .52), ss(.4, .6, hue));
+      sc = mix(sc, vec3f(.86, .52, .26), ss(.75, .9, hue));
+      var pat = .72 + .28 * ss(-.3, .3, sin(i.ao * 38. + sd * 9.));
+      if (mat == 8) { pat *= .7 + .3 * ss(-.2, .4, cos(atan2(lp.x, lp.z) * 18.)); }
+      else { pat = (.8 + .2 * B.h) * (1. - .6 * ss(.5, .62, i.ao) * ss(.86, .74, i.ao)); }
+      alb = sc * pat * (.85 + .25 * B.h);
+    } else if (mat == 10) {
+      // cowrie: porcelain gloss; the crown tan, cream or grey-blue with dark brown spots (fewer and bigger on some), the
+      // base white with a toothed slit along it
+      let crown = ss(.5, .75, i.ao);
+      var bc = mix(vec3f(.62, .45, .26), vec3f(.85, .76, .58), ss(.3, .5, hue));
+      bc = mix(bc, vec3f(.48, .52, .55), ss(.7, .85, hue));
+      let fq = mix(7., 13., fract(sd * 7.3)); let cp = floor(lp * fq); let fp = fract(lp * fq) - .5;
+      let h1 = hs(dot(cp, vec3f(1., 57., 113.)) + sd * 17.);
+      let spot = ss(.36, .26, length(fp - (vec3f(h1, fract(h1 * 9.1), fract(h1 * 31.7)) - .5) * .3)) * step(.3, h1);
+      bc = mix(bc, vec3f(.16, .08, .04), spot * .85 * crown);
+      let slit = ss(.05, .02, abs(lp.x)) * ss(.2, .05, i.ao);
+      alb = mix(vec3f(.9, .87, .8), bc, ss(.3, .55, i.ao)) * (1. - .8 * slit * (.6 + .4 * ss(-.4, .4, sin(lp.z * 70.))));
+      gloss = 1.; bump = .03;
+    } else {
+      // moon snail: smooth and glossy, tan or grey shading to cream at the mouth, fine growth lines across the whorl and
+      // a darker band round its side
+      var mc = mix(vec3f(.62, .5, .38), vec3f(.55, .55, .58), ss(.4, .6, hue));
+      mc = mix(mc, vec3f(.88, .82, .72), ss(.5, 1., i.ao) * .7);
+      let lines = .9 + .1 * sin(atan2(lp.z, lp.x) * 40. + sd * 5.);
+      alb = mc * lines * (1. - .35 * ss(.15, .0, abs(on.y + .1))) * (.85 + .2 * B.h);
+      gloss = .85; bump = .05;
+    }
   } else if (mat == 6) {
     // palm: a ringed grey-brown trunk; fronds green, yellowing towards the tips, letting light through
     if (i.ao < 0.) {
@@ -465,7 +511,7 @@ fn tri(p: vec3f, n: vec3f, s: f32) -> TP {
   let N = normalize(qrot(i.q, normalize(on + (A.n * .85 + B.n * .65 + C.n * .45 * ss(60., 12., dist) + F.n * .5 * fk) * bump + vec3f(.8, sgro, .35) * vec3f(rip, 1., rip))));
   let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
   let v1 = vol(i.wp + n0 * 1.5); let v2 = vol(i.wp + n0 * 4.5);
-  let ao = (sat((v1.r - .5) * 8.) * .55 + sat((v2.r - .5) * 2.7) * .45) * vao * mix(ss(.12, .6, hgt), 1., max(sand, f32(mat == 6)));
+  let ao = (sat((v1.r - .5) * 8.) * .55 + sat((v2.r - .5) * 2.7) * .45) * vao * mix(ss(.12, .6, hgt), 1., max(sand, f32(mat == 6 || mat >= 8)));
   let z = zone(i.wp);
   let E = sunE(i.wp.y, z) * shadow9(i.wp + n0 * .35);
   let ndl = sat(dot(N, L));
@@ -970,6 +1016,74 @@ fn vor(p: vec2f) -> vec3f {
   c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca);
   let sky = amb(i.wp, vec3f(0., 1., 0.), vv.g, z);
   c += alb * sky * ca * .45 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
+  return fin(fog(c, i.wp, z));
+}
+`;
+
+// ---------------------------------------------------------------- sea birds (SP: 0 gull, 1 pelican, 2 cormorant)
+const W_BIRD = /*wgsl*/`
+// Each flies an oval at its own speed (b.y, signed), banking into the turn. Gulls flap in bursts and glide with their
+// wings raised, pelicans give a few slow beats and glide, cormorants beat fast all the time. A wing turns about its root
+// (the tips lag and swing further); the body dips as the wings come up.
+@vertex fn vsBird(i: VI) -> VS {
+  var o: VS;
+  let t = g.cam.w; let R = i.a.w; let sz = i.b.z; let sd = i.b.w;
+  let gull = SP < .5; let pel = abs(SP - 1.) < .5;
+  let ta = t * i.b.y + i.b.x;
+  let k = select(1., .8, gull); let bob = select(.3, 2.2, gull);
+  let P = i.a.xyz + vec3f(R * cos(ta), bob * sin(2. * ta + sd * 6.), R * k * sin(ta));
+  let T = normalize(vec3f(-R * sin(ta), 2. * bob * cos(2. * ta + sd * 6.), R * k * cos(ta))) * sign(i.b.y);
+  var S = normalize(cross(vec3f(0., 1., 0.), T)); var Up = cross(T, S);
+  let bank = -select(.18, .38, gull) * sign(i.b.y);
+  let S2 = S * cos(bank) + Up * sin(bank); Up = Up * cos(bank) - S * sin(bank); S = S2;
+  let f = select(select(4.4, 1.5, pel), 2.6, gull);
+  let gate = select(select(1., ss(.35, .75, sin(t * .3 + sd * 20.)), pel), ss(-.3, .4, sin(t * .45 + sd * 20.)), gull);
+  let amp = select(select(.7, .55, pel), .75, gull) * gate;
+  let glide = select(select(.04, .03, pel), .16, gull) * (1. - gate);
+  let u = i.n.w; let au = abs(u); let s = sign(u);
+  let fp = TAU * f * t + sd * 30. - au * .9;
+  var l = i.p; var n = i.n.xyz;
+  if (au > 0.) {
+    let th = s * (glide + amp * sin(fp) * (.75 + .5 * au)); let c = cos(th); let sn = sin(th);
+    let rx = l.x - s * .07;
+    l = vec3f(s * .07 + rx * c - l.y * sn, rx * sn + l.y * c, l.z);
+    n = vec3f(n.x * c - n.y * sn, n.x * sn + n.y * c, n.z);
+  }
+  l.y -= .05 * amp * sin(fp);
+  let w = P + (S * l.x + Up * l.y + T * l.z) * sz;
+  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = S * n.x + Up * n.y + T * n.z; o.op = i.p; o.sd = sd; o.tip = u;
+  return o;
+}
+@fragment fn fsBird(i: VS) -> @location(0) vec4f {
+  let L = g.sun.xyz; let V = normalize(g.cam.xyz - i.wp);
+  let n0 = normalize(i.n); var n = n0; if (dot(n, V) < 0.) { n = -n; }
+  let z = zone(i.wp); let vv = vol(i.wp);
+  let au = abs(i.tip); let p = i.op; let body = f32(au < .03);
+  let top = ss(-.25, .35, n0.y);
+  let fe = textureSample(tD, sR, p.xz * vec2f(6., 3.) + i.sd).a; // feathering
+  var alb: vec3f; var sp = .08;
+  if (SP < .5) {
+    // herring gull: white with a grey back and wings, black wing tips, yellow bill
+    alb = vec3f(.93, .94, .95);
+    alb = mix(alb, vec3f(.56, .61, .67), top * max(ss(.05, .14, au), body * ss(-.2, -.05, p.z) * ss(.04, .08, p.y)));
+    alb = mix(alb, vec3f(.04), ss(.74, .84, au));
+    alb = mix(alb, vec3f(.97, .78, .16), ss(.4, .42, p.z) * body);
+  } else if (SP < 1.5) {
+    // brown pelican: grey-brown, dark flight feathers, a pale head and neck, a long grey-orange bill
+    alb = vec3f(.34, .32, .29) * (.8 + .35 * top) * (.85 + .3 * fe);
+    alb = mix(alb, vec3f(.12, .11, .1), ss(.5, .75, au) + ss(-.05, -.18, p.z - (.12 - .36 * au)) * f32(au > .03) * .6);
+    alb = mix(alb, vec3f(.92, .88, .74), ss(.17, .24, p.z) * body);
+    alb = mix(alb, vec3f(.62, .47, .34), ss(.36, .39, p.z) * body);
+  } else {
+    // cormorant: glossy black, a yellow-orange patch at the base of the bill
+    alb = vec3f(.03, .035, .035) * (.8 + .4 * fe);
+    alb = mix(alb, vec3f(.85, .55, .14), ss(.53, .55, p.z) * ss(.6, .58, p.z) * body);
+    sp = .35;
+  }
+  let E = sunE(i.wp.y, z) * shadow4(i.wp + n * .3);
+  var c = alb * (E * sat(dot(n, L)) + amb(i.wp, n, vv.g, z) * 1.1);
+  c += alb * E * sat(dot(-n, L)) * .3 * (1. - body); // sunlight through the thin wings
+  c += E * pow(sat(dot(n, normalize(V + L))), 30.) * sp;
   return fin(fog(c, i.wp, z));
 }
 `;

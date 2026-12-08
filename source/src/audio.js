@@ -5,6 +5,10 @@
 // Layers: rumble, surface wash, water rush (follows camera speed), drone, bubbles, chimes and distant whale calls.
 let AC, OUT, muted = false;
 const VOL = 0.78; // master level: about -18.5 LUFS, peaks near -5.5 dBFS
+// the volume slider in the menu (0-1, remembered): the gain follows its square, which sounds more even
+let vol = 1;
+try { const v = parseFloat(localStorage.abyssalVol); if (v >= 0 && v <= 1) vol = v; } catch {}
+const level = () => (muted ? 0 : VOL * vol * vol);
 function mkSound(ac) {
   const sr = ac.sampleRate;
   // node of class C with options o, connected to every node / param in `to`; sources start at once
@@ -41,7 +45,7 @@ function mkSound(ac) {
   };
   const NOTES = [0, 2, 5, 7, 9, 12, 14, 17, 19]; // D major pentatonic, in semitones above A4
   let lt = ac.currentTime, tB = lt + 1.5, tC = lt + 5, tW = lt + 12, lx = F[CX], ly = F[CY], lz = F[CZ];
-  out.gain.setTargetAtTime(VOL, lt, 1);
+  out.gain.setTargetAtTime(level(), lt, 1);
   return () => {
     const now = ac.currentTime, t = now + 0.05, dt = now - lt;
     if (dt <= 0) return;
@@ -67,5 +71,11 @@ function sound() {
   if (!AC) { AC = new AudioContext({ latencyHint: 'playback' }); setInterval(mkSound(AC), 100); }
   if (AC.state === 'suspended' && !document.hidden) AC.resume();
 }
-const mute = () => { muted = !muted; OUT.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.08); };
+const mute = () => { muted = !muted; OUT.gain.setTargetAtTime(level(), AC.currentTime, 0.08); };
+{
+  const sl = $('vs'), out = $('vn');
+  sl.value = out.textContent = round(vol * 100);
+  // moving the slider also lifts a mute (P)
+  sl.oninput = () => { vol = sl.value / 100; out.textContent = sl.value; keep('abyssalVol', vol); muted = false; sound(); OUT.gain.setTargetAtTime(level(), AC.currentTime, 0.05); };
+}
 document.addEventListener('visibilitychange', () => { if (AC) document.hidden ? AC.suspend() : AC.resume(); });
